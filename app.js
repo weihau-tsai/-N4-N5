@@ -1,0 +1,709 @@
+const STORE = "jlpt-vocab-app-v2";
+const FOLDER_LIMIT = 30;
+const VALID_TYPES = ["名詞", "動詞", "い形容詞", "な形容詞", "副詞", "其他"];
+const sample = [
+  ["食べる","たべる","吃、進食","N5","動詞","た"],
+  ["飲む","のむ","喝、飲用","N5","動詞","の"],
+  ["行く","いく","去、前往","N5","動詞","い"],
+  ["見る","みる","看、觀看","N5","動詞","み"],
+  ["買う","かう","買、購買","N5","動詞","か"],
+  ["書く","かく","寫、書寫","N5","動詞","か"],
+  ["読む","よむ","讀、閱讀","N5","動詞","よ"],
+  ["話す","はなす","說話、交談","N5","動詞","は"],
+  ["来る","くる","來","N5","動詞","く"],
+  ["帰る","かえる","回家、返回","N5","動詞","か"],
+  ["する","する","做、進行","N5","動詞","す"],
+  ["なる","なる","變成、成為","N5","動詞","な"],
+  ["ある","ある","有、存在（無生命）","N5","動詞","あ"],
+  ["いる","いる","有、在（有生命）","N5","動詞","い"],
+  ["聞く","きく","聽、問","N5","動詞","き"],
+  ["待つ","まつ","等待","N5","動詞","ま"],
+  ["持つ","もつ","拿、持有","N5","動詞","も"],
+  ["使う","つかう","使用","N5","動詞","つ"],
+  ["作る","つくる","製作、做","N5","動詞","つ"],
+  ["分かる","わかる","明白、懂","N5","動詞","わ"],
+  ["知る","しる","知道","N5","動詞","し"],
+  ["思う","おもう","想、認為","N5","動詞","お"],
+  ["言う","いう","說","N5","動詞","い"],
+  ["出る","でる","出去、出現","N5","動詞","で"],
+  ["入る","はいる","進入","N5","動詞","は"],
+  ["起きる","おきる","起床、發生","N5","動詞","お"],
+  ["寝る","ねる","睡覺","N5","動詞","ね"],
+  ["遊ぶ","あそぶ","玩","N5","動詞","あ"],
+  ["会う","あう","見面","N5","動詞","あ"],
+  ["住む","すむ","居住","N5","動詞","す"],
+  ["働く","はたらく","工作","N5","動詞","は"],
+  ["休む","やすむ","休息","N5","動詞","や"],
+  ["歩く","あるく","走路","N5","動詞","あ"],
+  ["走る","はしる","跑步","N5","動詞","は"],
+  ["乗る","のる","搭乘","N5","動詞","の"],
+  ["降りる","おりる","下車、下來","N5","動詞","お"],
+  ["開ける","あける","打開","N5","動詞","あ"],
+  ["閉める","しめる","關閉","N5","動詞","し"],
+  ["教える","おしえる","教","N5","動詞","お"],
+  ["習う","ならう","學習","N5","動詞","な"],
+  ["始める","はじめる","開始","N5","動詞","は"],
+  ["終わる","おわる","結束","N5","動詞","お"],
+  ["学校","がっこう","學校","N5","名詞","が"],
+  ["先生","せんせい","老師","N5","名詞","せ"],
+  ["友達","ともだち","朋友","N5","名詞","と"],
+  ["時間","じかん","時間","N5","名詞","じ"],
+  ["今日","きょう","今天","N5","名詞","き"],
+  ["明日","あした","明天","N5","名詞","あ"],
+  ["昨日","きのう","昨天","N5","名詞","き"],
+  ["朝","あさ","早上","N5","名詞","あ"],
+  ["昼","ひる","中午","N5","名詞","ひ"],
+  ["夜","よる","晚上","N5","名詞","よ"],
+  ["今","いま","現在","N5","名詞","い"],
+  ["人","ひと","人","N5","名詞","ひ"],
+  ["男","おとこ","男人","N5","名詞","お"],
+  ["女","おんな","女人","N5","名詞","お"],
+  ["子供","こども","小孩","N5","名詞","こ"],
+  ["家族","かぞく","家人、家族","N5","名詞","か"],
+  ["父","ちち","父親（自己的）","N5","名詞","ち"],
+  ["母","はは","母親（自己的）","N5","名詞","は"],
+  ["家","いえ","家、房子","N5","名詞","い"],
+  ["部屋","へや","房間","N5","名詞","へ"],
+  ["駅","えき","車站","N5","名詞","え"],
+  ["電車","でんしゃ","電車","N5","名詞","で"],
+  ["車","くるま","汽車","N5","名詞","く"],
+  ["バス","バス","公車","N5","名詞","ば"],
+  ["飛行機","ひこうき","飛機","N5","名詞","ひ"],
+  ["空港","くうこう","機場","N5","名詞","く"],
+  ["病院","びょういん","醫院","N5","名詞","び"],
+  ["銀行","ぎんこう","銀行","N5","名詞","ぎ"],
+  ["郵便局","ゆうびんきょく","郵局","N5","名詞","ゆ"],
+  ["店","みせ","店","N5","名詞","み"],
+  ["本","ほん","書","N5","名詞","ほ"],
+  ["新聞","しんぶん","報紙","N5","名詞","し"],
+  ["辞書","じしょ","字典","N5","名詞","じ"],
+  ["手","て","手","N5","名詞","て"],
+  ["目","め","眼睛","N5","名詞","め"],
+  ["口","くち","嘴巴","N5","名詞","く"],
+  ["水","みず","水","N5","名詞","み"],
+  ["お茶","おちゃ","茶","N5","名詞","お"],
+  ["ご飯","ごはん","飯、餐","N5","名詞","ご"],
+  ["パン","パン","麵包","N5","名詞","ぱ"],
+  ["肉","にく","肉","N5","名詞","に"],
+  ["魚","さかな","魚","N5","名詞","さ"],
+  ["野菜","やさい","蔬菜","N5","名詞","や"],
+  ["果物","くだもの","水果","N5","名詞","く"],
+  ["卵","たまご","蛋","N5","名詞","た"],
+  ["お金","おかね","錢","N5","名詞","お"],
+  ["天気","てんき","天氣","N5","名詞","て"],
+  ["雨","あめ","雨","N5","名詞","あ"],
+  ["雪","ゆき","雪","N5","名詞","ゆ"],
+  ["風","かぜ","風","N5","名詞","か"],
+  ["大きい","おおきい","大的","N5","い形容詞","お"],
+  ["小さい","ちいさい","小的","N5","い形容詞","ち"],
+  ["新しい","あたらしい","新的","N5","い形容詞","あ"],
+  ["古い","ふるい","舊的","N5","い形容詞","ふ"],
+  ["高い","たかい","高的、貴的","N5","い形容詞","た"],
+  ["安い","やすい","便宜的","N5","い形容詞","や"],
+  ["長い","ながい","長的","N5","い形容詞","な"],
+  ["短い","みじかい","短的","N5","い形容詞","み"],
+  ["多い","おおい","多的","N5","い形容詞","お"],
+  ["少ない","すくない","少的","N5","い形容詞","す"],
+  ["良い","いい","好的","N5","い形容詞","い"],
+  ["悪い","わるい","壞的","N5","い形容詞","わ"],
+  ["忙しい","いそがしい","忙碌的","N5","い形容詞","い"],
+  ["楽しい","たのしい","快樂的","N5","い形容詞","た"],
+  ["難しい","むずかしい","困難的","N5","い形容詞","む"],
+  ["易しい","やさしい","簡單的、溫柔的","N5","い形容詞","や"],
+  ["近い","ちかい","近的","N5","い形容詞","ち"],
+  ["遠い","とおい","遠的","N5","い形容詞","と"],
+  ["熱い","あつい","熱的（溫度）","N5","い形容詞","あ"],
+  ["寒い","さむい","寒冷的","N5","い形容詞","さ"],
+  ["暖かい","あたたかい","溫暖的","N5","い形容詞","あ"],
+  ["涼しい","すずしい","涼爽的","N5","い形容詞","す"],
+  ["美味しい","おいしい","好吃的","N5","い形容詞","お"],
+  ["静か","しずか","安靜的","N5","な形容詞","し"],
+  ["便利","べんり","方便的","N5","な形容詞","べ"],
+  ["有名","ゆうめい","有名的","N5","な形容詞","ゆ"],
+  ["綺麗","きれい","漂亮、乾淨","N5","な形容詞","き"],
+  ["元気","げんき","有精神、健康","N5","な形容詞","げ"],
+  ["大切","たいせつ","重要的","N5","な形容詞","た"],
+  ["好き","すき","喜歡","N5","な形容詞","す"],
+  ["嫌い","きらい","討厭","N5","な形容詞","き"],
+  ["上手","じょうず","擅長","N5","な形容詞","じ"],
+  ["下手","へた","不擅長","N5","な形容詞","へ"],
+  ["同じ","おなじ","相同的","N5","な形容詞","お"],
+  ["とても","とても","非常","N5","副詞","と"],
+  ["少し","すこし","一點、稍微","N5","副詞","す"],
+  ["もう","もう","已經","N5","副詞","も"],
+  ["まだ","まだ","還、尚未","N5","副詞","ま"],
+  ["いつも","いつも","總是","N5","副詞","い"],
+  ["時々","ときどき","有時候","N5","副詞","と"],
+  ["たくさん","たくさん","很多","N5","副詞","た"],
+  ["どう","どう","如何","N5","副詞","ど"],
+  ["なぜ","なぜ","為什麼","N5","副詞","な"],
+  ["必要","ひつよう","必要、必需","N4","な形容詞","ひ"],
+  ["続ける","つづける","持續、繼續","N4","動詞","つ"],
+  ["決める","きめる","決定","N4","動詞","き"],
+  ["運転","うんてん","駕駛、開車","N4","名詞","う"],
+  ["場合","ばあい","場合、情況","N4","名詞","ば"],
+  ["急に","きゅうに","突然、急遽","N4","副詞","き"],
+  ["特別","とくべつ","特別","N4","な形容詞","と"],
+  ["考える","かんがえる","思考、考慮","N4","動詞","か"],
+  ["調べる","しらべる","調查、查詢","N4","動詞","し"],
+  ["送る","おくる","寄送、送","N4","動詞","お"],
+  ["受ける","うける","接受、參加考試","N4","動詞","う"],
+  ["変える","かえる","改變","N4","動詞","か"],
+  ["選ぶ","えらぶ","選擇","N4","動詞","え"],
+  ["借りる","かりる","借","N4","動詞","か"],
+  ["貸す","かす","借給","N4","動詞","か"],
+  ["立てる","たてる","立起、制定","N4","動詞","た"],
+  ["置く","おく","放置","N4","動詞","お"],
+  ["捨てる","すてる","丟棄","N4","動詞","す"],
+  ["拾う","ひろう","撿起","N4","動詞","ひ"],
+  ["払う","はらう","支付","N4","動詞","は"],
+  ["残る","のこる","剩下","N4","動詞","の"],
+  ["足りる","たりる","足夠","N4","動詞","た"],
+  ["増える","ふえる","增加","N4","動詞","ふ"],
+  ["減る","へる","減少","N4","動詞","へ"],
+  ["動く","うごく","移動、運作","N4","動詞","う"],
+  ["止まる","とまる","停止","N4","動詞","と"],
+  ["届く","とどく","到達、送到","N4","動詞","と"],
+  ["見つかる","みつかる","被找到","N4","動詞","み"],
+  ["見つける","みつける","找到","N4","動詞","み"],
+  ["忘れる","わすれる","忘記","N4","動詞","わ"],
+  ["覚える","おぼえる","記住、學會","N4","動詞","お"],
+  ["集める","あつめる","收集","N4","動詞","あ"],
+  ["伝える","つたえる","傳達","N4","動詞","つ"],
+  ["連絡","れんらく","聯絡","N4","名詞","れ"],
+  ["約束","やくそく","約定、承諾","N4","名詞","や"],
+  ["準備","じゅんび","準備","N4","名詞","じ"],
+  ["経験","けいけん","經驗","N4","名詞","け"],
+  ["理由","りゆう","理由","N4","名詞","り"],
+  ["意味","いみ","意思、意義","N4","名詞","い"],
+  ["意見","いけん","意見","N4","名詞","い"],
+  ["質問","しつもん","問題、提問","N4","名詞","し"],
+  ["答え","こたえ","答案","N4","名詞","こ"],
+  ["説明","せつめい","說明","N4","名詞","せ"],
+  ["注意","ちゅうい","注意","N4","名詞","ち"],
+  ["計画","けいかく","計畫","N4","名詞","け"],
+  ["方法","ほうほう","方法","N4","名詞","ほ"],
+  ["結果","けっか","結果","N4","名詞","け"],
+  ["原因","げんいん","原因","N4","名詞","げ"],
+  ["機会","きかい","機會","N4","名詞","き"],
+  ["場所","ばしょ","場所","N4","名詞","ば"],
+  ["世界","せかい","世界","N4","名詞","せ"],
+  ["社会","しゃかい","社會","N4","名詞","し"],
+  ["会社","かいしゃ","公司","N4","名詞","か"],
+  ["仕事","しごと","工作","N4","名詞","し"],
+  ["生活","せいかつ","生活","N4","名詞","せ"],
+  ["文化","ぶんか","文化","N4","名詞","ぶ"],
+  ["歴史","れきし","歷史","N4","名詞","れ"],
+  ["教育","きょういく","教育","N4","名詞","き"],
+  ["科学","かがく","科學","N4","名詞","か"],
+  ["技術","ぎじゅつ","技術","N4","名詞","ぎ"],
+  ["環境","かんきょう","環境","N4","名詞","か"],
+  ["自然","しぜん","自然","N4","名詞","し"],
+  ["安全","あんぜん","安全","N4","な形容詞","あ"],
+  ["危険","きけん","危險","N4","な形容詞","き"],
+  ["簡単","かんたん","簡單","N4","な形容詞","か"],
+  ["複雑","ふくざつ","複雜","N4","な形容詞","ふ"],
+  ["無理","むり","勉強、無理","N4","な形容詞","む"],
+  ["十分","じゅうぶん","充分","N4","な形容詞","じ"],
+  ["不便","ふべん","不方便","N4","な形容詞","ふ"],
+  ["丁寧","ていねい","有禮貌、仔細","N4","な形容詞","て"],
+  ["熱心","ねっしん","熱心","N4","な形容詞","ね"],
+  ["一生懸命","いっしょうけんめい","拼命、努力","N4","副詞","い"],
+  ["特に","とくに","特別是","N4","副詞","と"],
+  ["例えば","たとえば","例如","N4","副詞","た"],
+  ["実は","じつは","其實","N4","副詞","じ"],
+  ["たぶん","たぶん","大概","N4","副詞","た"],
+  ["きっと","きっと","一定","N4","副詞","き"],
+  ["ぜひ","ぜひ","務必","N4","副詞","ぜ"],
+  ["なるべく","なるべく","盡量","N4","副詞","な"],
+  ["できるだけ","できるだけ","盡可能","N4","副詞","で"],
+  ["かなり","かなり","相當","N4","副詞","か"],
+  ["ほとんど","ほとんど","幾乎","N4","副詞","ほ"],
+  ["すっかり","すっかり","完全","N4","副詞","す"]
+].map((x, i) => ({
+  id: "s" + i,
+  kanji: x[0],
+  kana: x[1],
+  meaning: x[2],
+  level: x[3],
+  type: x[4],
+  initial: x[5],
+  status: "new"
+}));
+
+function cloneSample() {
+  return sample.map(w => ({ ...w }));
+}
+
+let words = load();
+let activeFolder = null, quizDeck = [], quizIndex = 0, currentWord = null, editingId = null;
+let quizTemplateHTML = "";
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (!raw) return cloneSample();
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.length) return cloneSample();
+    return parsed.map((w, i) => ({
+      id: w.id || ("l" + i),
+      kanji: String(w.kanji || ""),
+      kana: String(w.kana || ""),
+      meaning: String(w.meaning || ""),
+      level: w.level === "N4" ? "N4" : "N5",
+      type: VALID_TYPES.includes(w.type) ? w.type : "其他",
+      initial: String(w.initial || w.kana || "").slice(0, 1),
+      status: ["new", "learning", "known"].includes(w.status) ? w.status : "new"
+    })).filter(w => w.kanji && w.kana && w.meaning && w.initial);
+  } catch {
+    return cloneSample();
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(words));
+  } catch {
+    toast("儲存空間已滿，請匯出備份");
+  }
+  render();
+}
+
+function folderKey(w) {
+  return `${w.type}｜${w.initial}`;
+}
+
+function folders() {
+  const map = new Map();
+  words.forEach(w => map.set(folderKey(w), (map.get(folderKey(w)) || 0) + 1));
+  return [...map].sort((a, b) => a[0].localeCompare(b[0], "ja"));
+}
+
+let toastTimer = null;
+function toast(s) {
+  const t = document.querySelector("#toast");
+  t.textContent = s;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function updateOnlineBadge() {
+  const el = document.querySelector("#offlineStatus");
+  if (!el) return;
+  if (navigator.onLine) {
+    el.textContent = "離線可用・已連線";
+    el.classList.remove("is-offline");
+  } else {
+    el.textContent = "離線模式";
+    el.classList.add("is-offline");
+  }
+}
+
+window.addEventListener("online", updateOnlineBadge);
+window.addEventListener("offline", updateOnlineBadge);
+
+function render() {
+  const levelVal = document.querySelector("#levelFilter").value;
+  const typeVal = document.querySelector("#typeFilter").value;
+  const q = document.querySelector("#searchInput").value.trim().toLowerCase();
+
+  const filtered = words.filter(w =>
+    (levelVal === "all" || w.level === levelVal) &&
+    (typeVal === "all" || w.type === typeVal) &&
+    (!q || [w.kanji, w.kana, w.meaning, w.initial].join(" ").toLowerCase().includes(q))
+  );
+
+  document.querySelector("#totalCount").textContent = words.length;
+  document.querySelector("#learnedCount").textContent = words.filter(w => w.status === "known").length;
+  document.querySelector("#learningCount").textContent = words.filter(w => w.status === "learning").length;
+
+  const fs = folders().filter(([k]) => {
+    const [type] = k.split("｜");
+    return typeVal === "all" || type === typeVal;
+  });
+
+  if (activeFolder && !fs.some(([k]) => k === activeFolder)) {
+    activeFolder = null;
+  }
+
+  document.querySelector("#folderList").innerHTML = fs.map(([k, n]) =>
+    `<button type="button" class="folder ${activeFolder === k ? "active" : ""}" data-folder="${esc(k)}"><strong>${esc(k)}</strong><span>${n}/${FOLDER_LIMIT} 個單字</span></button>`
+  ).join("");
+
+  const visibleWords = activeFolder ? filtered.filter(w => folderKey(w) === activeFolder) : filtered;
+  document.querySelector("#wordList").innerHTML = visibleWords.map(wordHTML).join("") ||
+    '<p class="muted">沒有符合條件的單字。可切換篩選、選擇資料夾或新增單字。</p>';
+
+  document.querySelectorAll("[data-folder]").forEach(b => {
+    b.onclick = () => {
+      activeFolder = activeFolder === b.dataset.folder ? null : b.dataset.folder;
+      render();
+    };
+  });
+
+  document.querySelectorAll("[data-status]").forEach(b => {
+    b.onclick = () => {
+      const w = words.find(x => x.id === b.dataset.status);
+      if (!w) return;
+      w.status = w.status === "known" ? "new" : "known";
+      save();
+    };
+  });
+
+  document.querySelectorAll("[data-edit]").forEach(b => {
+    b.onclick = () => {
+      const w = words.find(x => x.id === b.dataset.edit);
+      if (w) openWordDialog(w);
+    };
+  });
+
+  renderProgress();
+  refreshQuizFolder();
+}
+
+function wordHTML(w) {
+  return `<div class="word-row"><div class="word-main"><strong>${esc(w.kanji)}</strong><span class="kana">${esc(w.kana)}</span><div class="meaning">${esc(w.meaning)}</div><div class="word-meta">${esc(w.level)}・${esc(w.type)}・${esc(w.initial)} 開頭</div></div><div class="word-actions"><div style="display:grid;gap:6px;justify-items:end"><span class="status-chip ${w.status}">${statusText(w.status)}</span><button type="button" class="text-btn" data-status="${esc(w.id)}">${w.status === "known" ? "取消學會" : "標記學會"}</button></div><button type="button" class="icon-btn" data-edit="${esc(w.id)}" aria-label="編輯" title="編輯">✎</button></div></div>`;
+}
+
+function statusText(s) {
+  return s === "known" ? "已學會" : s === "learning" ? "學習中" : "未學習";
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function renderProgress() {
+  const counts = ["new", "learning", "known"].map(s => ({
+    s,
+    n: words.filter(w => w.status === s).length
+  }));
+  document.querySelector("#progressBars").innerHTML = counts.map(x =>
+    `<div class="progress-item"><div class="progress-label"><span>${statusText(x.s)}</span><strong>${x.n} / ${words.length}</strong></div><div class="bar"><i style="width:${words.length ? (x.n / words.length) * 100 : 0}%"></i></div></div>`
+  ).join("");
+}
+
+function refreshQuizFolder() {
+  const sel = document.querySelector("#quizFolder");
+  const old = sel.value;
+  const fs = folders();
+  sel.innerHTML = fs.length
+    ? fs.map(([k]) => `<option value="${esc(k)}">${esc(k)}</option>`).join("")
+    : `<option value="">無可用資料夾</option>`;
+  if ([...sel.options].some(o => o.value === old)) sel.value = old;
+}
+
+document.querySelectorAll(".tab").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll(".tab,.panel").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    document.querySelector("#" + b.dataset.tab).classList.add("active");
+  };
+});
+
+["levelFilter", "typeFilter", "searchInput"].forEach(id => {
+  document.querySelector("#" + id).addEventListener("input", () => {
+    activeFolder = null;
+    render();
+  });
+});
+
+document.querySelector("#addWordBtn").onclick = () => openWordDialog();
+document.querySelector("#closeWordDialog").onclick = () => document.querySelector("#wordDialog").close();
+
+document.querySelector("#wordKana").addEventListener("input", e => {
+  const initEl = document.querySelector("#wordInitial");
+  if (!editingId && !initEl.value.trim() && e.target.value.trim()) {
+    initEl.value = e.target.value.trim().slice(0, 1);
+  }
+});
+
+function openWordDialog(w = null) {
+  editingId = w?.id || null;
+  document.querySelector("#dialogTitle").textContent = w ? "編輯單字" : "新增單字";
+  ["Kanji", "Kana", "Meaning", "Level", "Type", "Initial"].forEach(k => {
+    const el = document.querySelector("#word" + k);
+    el.value = w
+      ? ({ Kanji: w.kanji, Kana: w.kana, Meaning: w.meaning, Level: w.level, Type: w.type, Initial: w.initial }[k])
+      : ({ Level: "N5", Type: "名詞" }[k] || "");
+  });
+  document.querySelector("#wordDialog").showModal();
+}
+
+document.querySelector("#wordForm").onsubmit = e => {
+  e.preventDefault();
+  const kanji = val("wordKanji");
+  const kana = val("wordKana");
+  const meaning = val("wordMeaning");
+  const initial = (val("wordInitial") || kana.slice(0, 1)).slice(0, 1);
+  if (!kanji || !kana || !meaning || !initial) {
+    toast("請填寫完整單字資訊");
+    return;
+  }
+  const w = {
+    id: editingId || ("w" + Date.now()),
+    kanji,
+    kana,
+    meaning,
+    level: val("wordLevel") === "N4" ? "N4" : "N5",
+    type: VALID_TYPES.includes(val("wordType")) ? val("wordType") : "其他",
+    initial,
+    status: "new"
+  };
+  const count = words.filter(x => folderKey(x) === folderKey(w) && x.id !== w.id).length;
+  if (count >= FOLDER_LIMIT) {
+    toast(`此資料夾已達 ${FOLDER_LIMIT} 個單字上限`);
+    return;
+  }
+  if (editingId) {
+    const oldIdx = words.findIndex(x => x.id === editingId);
+    if (oldIdx !== -1) {
+      w.status = words[oldIdx].status;
+      words[oldIdx] = w;
+    }
+  } else {
+    words.push(w);
+  }
+  document.querySelector("#wordDialog").close();
+  save();
+  toast("單字已儲存");
+};
+
+function val(id) {
+  return document.querySelector("#" + id).value.trim();
+}
+
+document.querySelector("#settingsBtn").onclick = () => document.querySelector("#settingsDialog").showModal();
+document.querySelector("#closeSettingsDialog").onclick = () => document.querySelector("#settingsDialog").close();
+document.querySelector("#doneSettingsDialog").onclick = () => document.querySelector("#settingsDialog").close();
+
+document.querySelector("#quizScope").onchange = e => {
+  document.querySelector("#folderPickerWrap").hidden = e.target.value !== "folder";
+  document.querySelector("#selectedPickerWrap").hidden = e.target.value !== "selected";
+  if (e.target.value === "selected") renderSelectWords();
+};
+
+function renderSelectWords() {
+  document.querySelector("#selectWords").innerHTML = words.map(w =>
+    `<label><input type="checkbox" value="${esc(w.id)}"><span>${esc(w.kanji)}（${esc(w.kana)}）— ${esc(w.meaning)}</span></label>`
+  ).join("");
+}
+
+function weightedPick(pool) {
+  const weight = w => w.status === "known" ? 20 : w.status === "learning" ? 70 : 100;
+  const total = pool.reduce((s, w) => s + weight(w), 0);
+  let r = Math.random() * total;
+  for (const w of pool) {
+    r -= weight(w);
+    if (r <= 0) return w;
+  }
+  return pool[pool.length - 1];
+}
+
+function makeDeck(pool) {
+  let rest = [...pool], deck = [];
+  while (rest.length) {
+    const w = weightedPick(rest);
+    deck.push(w);
+    rest = rest.filter(x => x.id !== w.id);
+  }
+  return deck;
+}
+
+function bindQuizEvents() {
+  document.querySelector("#revealAnswer").onclick = () => {
+    document.querySelector("#answer").hidden = false;
+    document.querySelector("#markActions").hidden = false;
+    document.querySelector("#revealAnswer").hidden = true;
+  };
+  document.querySelector("#speakBtn").onclick = () => {
+    if (!currentWord) return;
+    speakJapanese(currentWord.kana || currentWord.kanji);
+  };
+  document.querySelector("#markUnknown").onclick = () => mark("learning");
+  document.querySelector("#markLearning").onclick = () => mark("learning");
+  document.querySelector("#markKnown").onclick = () => mark("known");
+  document.querySelector("#nextQuiz").onclick = () => {
+    quizIndex++;
+    showQuiz();
+  };
+}
+
+function speakJapanese(text) {
+  if (!text) return;
+  if ("speechSynthesis" in window) {
+    const voices = window.speechSynthesis.getVoices();
+    const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("ja"));
+    if (jaVoice || navigator.onLine) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "ja-JP";
+        if (jaVoice) utter.voice = jaVoice;
+        utter.rate = 0.95;
+        window.speechSynthesis.speak(utter);
+        if (jaVoice) return;
+      } catch {}
+    }
+  }
+  if (navigator.onLine) {
+    const url = "https://translate.google.com/?sl=ja&tl=zh-TW&text=" + encodeURIComponent(text) + "&op=translate";
+    window.open(url, "_blank", "noopener");
+  } else {
+    toast("離線中：此裝置尚未安裝日語語音包");
+  }
+}
+
+document.querySelector("#startQuiz").onclick = () => {
+  const quizArea = document.querySelector("#quizArea");
+  if (!quizTemplateHTML) {
+    quizTemplateHTML = quizArea.innerHTML;
+  } else {
+    quizArea.innerHTML = quizTemplateHTML;
+  }
+  bindQuizEvents();
+
+  const scope = val("quizScope");
+  let pool = scope === "folder"
+    ? words.filter(w => folderKey(w) === val("quizFolder"))
+    : scope === "selected"
+      ? [...document.querySelectorAll("#selectWords input:checked")].map(c => words.find(w => w.id === c.value)).filter(Boolean)
+      : [...words];
+
+  if (!pool.length) {
+    toast("這個範圍沒有可抽背的單字");
+    return;
+  }
+  quizDeck = makeDeck(pool);
+  quizIndex = 0;
+  quizArea.hidden = false;
+  showQuiz();
+};
+
+function showQuiz() {
+  const quizArea = document.querySelector("#quizArea");
+  if (quizIndex >= quizDeck.length) {
+    quizArea.innerHTML = `<h2>本輪完成！</h2><p class="muted">已完成 ${quizDeck.length} 個單字。</p><button type="button" class="primary full" id="restartQuizBtn">再抽一輪</button><button type="button" class="secondary full" id="backToQuizSetupBtn">返回抽背設定</button>`;
+    document.querySelector("#restartQuizBtn").onclick = () => {
+      quizDeck = makeDeck(quizDeck);
+      quizIndex = 0;
+      quizArea.innerHTML = quizTemplateHTML;
+      bindQuizEvents();
+      showQuiz();
+    };
+    document.querySelector("#backToQuizSetupBtn").onclick = () => {
+      quizArea.hidden = true;
+      quizArea.innerHTML = quizTemplateHTML;
+      bindQuizEvents();
+    };
+    return;
+  }
+  currentWord = quizDeck[quizIndex];
+  const dir = val("quizDirection") === "random" ? (Math.random() < 0.5 ? "ja" : "zh") : val("quizDirection");
+  currentWord._dir = dir;
+  document.querySelector("#quizCounter").textContent = `第 ${quizIndex + 1} / ${quizDeck.length} 題`;
+  document.querySelector("#quizFolderLabel").textContent = folderKey(currentWord);
+  document.querySelector("#promptLabel").textContent = dir === "ja" ? "請說出中文意思" : "請說出日文（漢字／平假名）";
+  document.querySelector("#prompt").textContent = dir === "ja" ? currentWord.kanji : currentWord.meaning;
+  document.querySelector("#answer").hidden = true;
+  document.querySelector("#answer").textContent = dir === "ja"
+    ? `${currentWord.kana}｜${currentWord.meaning}`
+    : `${currentWord.kanji}｜${currentWord.kana}`;
+  document.querySelector("#markActions").hidden = true;
+  document.querySelector("#revealAnswer").hidden = false;
+}
+
+function mark(status) {
+  currentWord.status = status;
+  save();
+  quizIndex++;
+  showQuiz();
+}
+
+bindQuizEvents();
+
+document.querySelector("#exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(words, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "jlpt-vocabulary.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+document.querySelector("#importInput").onchange = async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data)) throw new Error("array");
+    const cleaned = data.map((w, i) => ({
+      id: w.id || ("i" + Date.now() + "_" + i),
+      kanji: String(w.kanji || "").trim(),
+      kana: String(w.kana || "").trim(),
+      meaning: String(w.meaning || "").trim(),
+      level: w.level === "N4" ? "N4" : "N5",
+      type: VALID_TYPES.includes(w.type) ? w.type : "其他",
+      initial: String(w.initial || w.kana || "").trim().slice(0, 1),
+      status: ["new", "learning", "known"].includes(w.status) ? w.status : "new"
+    }));
+    if (!cleaned.length || cleaned.some(w => !w.kanji || !w.kana || !w.meaning || !w.initial)) {
+      throw new Error("fields");
+    }
+
+    let added = 0, skipped = 0;
+    const exist = new Set(words.map(w => w.kanji + "|" + w.kana));
+    const folderCount = {};
+    words.forEach(w => {
+      const k = folderKey(w);
+      folderCount[k] = (folderCount[k] || 0) + 1;
+    });
+
+    for (const w of cleaned) {
+      const key = w.kanji + "|" + w.kana;
+      if (exist.has(key)) {
+        skipped++;
+        continue;
+      }
+      const fk = folderKey(w);
+      if ((folderCount[fk] || 0) >= FOLDER_LIMIT) {
+        skipped++;
+        continue;
+      }
+      w.id = "i" + Date.now() + "_" + added;
+      words.push(w);
+      exist.add(key);
+      folderCount[fk] = (folderCount[fk] || 0) + 1;
+      added++;
+    }
+    save();
+    toast(added
+      ? `已新增 ${added} 個單字${skipped ? `（略過 ${skipped} 個重複或已滿）` : ""}`
+      : `沒有新增任何單字（皆為重複或資料夾已達 ${FOLDER_LIMIT} 個上限）`);
+  } catch (err) {
+    toast(err.message === "fields" ? "JSON 格式不正確或欄位不完整" : "JSON 格式不正確");
+  }
+  e.target.value = "";
+};
+
+document.querySelector("#resetBtn").onclick = () => {
+  if (confirm("確定要刪除目前資料並重設示範單字？")) {
+    words = cloneSample();
+    activeFolder = null;
+    save();
+    toast("已重設");
+  }
+};
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+updateOnlineBadge();
+render();

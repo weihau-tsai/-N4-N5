@@ -1,0 +1,11 @@
+{
+  "name": "日語單字本 JLPT N5・N4",
+  "short_name": "日語單字本",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#f6f3ec",
+  "lang": "zh-Hant",
+  "icons": []
+}

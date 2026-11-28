@@ -1,0 +1,29 @@
+[
+  {
+    "kanji": "食べる",
+    "kana": "たべる",
+    "meaning": "吃、進食",
+    "level": "N5",
+    "type": "動詞",
+    "initial": "た",
+    "status": "new"
+  },
+  {
+    "kanji": "学校",
+    "kana": "がっこう",
+    "meaning": "學校",
+    "level": "N5",
+    "type": "名詞",
+    "initial": "が",
+    "status": "new"
+  },
+  {
+    "kanji": "考える",
+    "kana": "かんがえる",
+    "meaning": "思考、考慮",
+    "level": "N4",
+    "type": "動詞",
+    "initial": "か",
+    "status": "new"
+  }
+]
