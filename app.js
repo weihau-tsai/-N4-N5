@@ -1,4 +1,7 @@
+// Keep this storage key stable across releases. Changing it would make existing
+// LocalStorage records appear to disappear after an update.
 const STORE = "jlpt-vocab-app-v2";
+const BACKUP_STORE = "jlpt-vocab-app-backup-v1";
 const FOLDER_LIMIT = 30;
 const VALID_TYPES = ["名詞", "動詞", "い形容詞", "な形容詞", "副詞", "其他"];
 const sample = [
@@ -241,9 +244,13 @@ let quizTemplateHTML = "";
 
 function load() {
   try {
-    const raw = localStorage.getItem(STORE);
+    // Prefer the original stable key. If it is missing or empty, recover from
+    // the automatic snapshot created by newer releases.
+    const raw = localStorage.getItem(STORE) || localStorage.getItem(BACKUP_STORE);
     if (!raw) return cloneSample();
     const parsed = JSON.parse(raw);
+    // Seed/refresh the secondary snapshot without changing the primary key.
+    try { localStorage.setItem(BACKUP_STORE, JSON.stringify(parsed)); } catch {}
     if (!Array.isArray(parsed) || !parsed.length) return cloneSample();
     return parsed.map((w, i) => ({
       id: w.id || ("l" + i),
@@ -262,7 +269,10 @@ function load() {
 
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify(words));
+    const serialized = JSON.stringify(words);
+    // Primary data key remains unchanged; keep a second automatic snapshot too.
+    localStorage.setItem(STORE, serialized);
+    localStorage.setItem(BACKUP_STORE, serialized);
   } catch {
     toast("儲存空間已滿，請匯出備份");
   }
@@ -367,6 +377,13 @@ function render() {
     };
   });
 
+  document.querySelectorAll("[data-speak]").forEach(b => {
+    b.onclick = () => {
+      const w = words.find(x => x.id === b.dataset.speak);
+      if (w) speakJapanese(w.kana || w.kanji);
+    };
+  });
+
   renderProgress();
   refreshQuizFolder();
 }
@@ -375,7 +392,7 @@ function wordHTML(w, readOnly = false) {
   const actions = readOnly
     ? `<span class="status-chip ${w.status}">${statusText(w.status)}</span>`
     : `<div class="word-actions"><div style="display:grid;gap:6px;justify-items:end"><span class="status-chip ${w.status}">${statusText(w.status)}</span><button type="button" class="text-btn" data-status="${esc(w.id)}">${w.status === "known" ? "取消學會" : "標記學會"}</button></div><button type="button" class="icon-btn" data-edit="${esc(w.id)}" aria-label="編輯" title="編輯">✎</button></div>`;
-  return `<div class="word-row"><div class="word-main"><strong>${esc(w.kanji)}</strong><span class="kana">${esc(w.kana)}</span><div class="meaning">${esc(w.meaning)}</div><div class="word-meta">${esc(w.level)}・${esc(w.type)}・${esc(w.initial)} 開頭</div></div>${actions}</div>`;
+  return `<div class="word-row"><div class="word-main"><strong>${esc(w.kanji)}</strong><span class="kana">${esc(w.kana)}</span><div class="meaning">${esc(w.meaning)}</div><div class="word-meta">${esc(w.level)}・${esc(w.type)}・${esc(w.initial)} 開頭</div></div><button type="button" class="word-speak" data-speak="${esc(w.id)}" aria-label="播放${esc(w.kanji)}的日語發音" title="播放日語發音">🔊</button>${actions}</div>`;
 }
 
 function statusText(s) {
@@ -550,26 +567,33 @@ function bindQuizEvents() {
 
 function speakJapanese(text) {
   if (!text) return;
-  if ("speechSynthesis" in window) {
-    const voices = window.speechSynthesis.getVoices();
-    const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("ja"));
-    if (jaVoice || navigator.onLine) {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "ja-JP";
-        if (jaVoice) utter.voice = jaVoice;
-        utter.rate = 0.95;
-        window.speechSynthesis.speak(utter);
-        if (jaVoice) return;
-      } catch {}
-    }
+  // Uses the device/browser system speech engine. On iPhone/iPad this is
+  // Apple's built-in speech voice (when a Japanese voice is installed).
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    toast("此瀏覽器不支援系統語音，請改用 Safari 或其他支援語音的瀏覽器");
+    return;
   }
-  if (navigator.onLine) {
-    const url = "https://translate.google.com/?sl=ja&tl=zh-TW&text=" + encodeURIComponent(text) + "&op=translate";
-    window.open(url, "_blank", "noopener");
-  } else {
-    toast("離線中：此裝置尚未安裝日語語音包");
+
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(text));
+    utterance.lang = "ja-JP";
+    utterance.rate = 0.92;
+    utterance.pitch = 1;
+
+    // Voice lists may load asynchronously, especially on iOS. If a Japanese
+    // voice is available, explicitly select it; otherwise let the OS choose
+    // from the ja-JP language hint rather than opening Google Translate.
+    const voices = synth.getVoices();
+    const japaneseVoices = voices.filter(v => /^ja(-|_)/i.test(v.lang || ""));
+    const preferred = japaneseVoices.find(v => /premium|enhanced/i.test(v.name))
+      || japaneseVoices.find(v => v.lang.toLowerCase() === "ja-jp")
+      || japaneseVoices[0];
+    if (preferred) utterance.voice = preferred;
+    synth.speak(utterance);
+  } catch (err) {
+    toast("無法播放語音，請確認裝置已啟用日語語音");
   }
 }
 

@@ -1,4 +1,4 @@
-const CACHE = "jlpt-vocab-offline-v4";
+const CACHE = "jlpt-vocab-offline-v5";
 const FILES = [
   "./",
   "./index.html",
@@ -18,7 +18,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith("jlpt-vocab-offline-") && k !== CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });

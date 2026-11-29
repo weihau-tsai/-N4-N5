@@ -6,3 +6,8 @@ main{padding:8px 16px 36px;max-width:760px;margin:auto}.panel{display:none}.pane
 @media(min-width:600px){.folder-list{grid-template-columns:repeat(3,1fr)}.filters{grid-template-columns:180px 180px 1fr}.filters input{grid-column:auto}}
 
 .folder-view-head{display:flex;align-items:center;gap:14px;margin:4px 0 12px}.folder-view-head h3{font-size:17px;margin:0}.folder-view-head .muted{margin-top:3px}.folder-view-head button{white-space:nowrap}.word-row .status-chip{align-self:center}
+
+/* Inline pronunciation control beside every vocabulary entry */
+.word-speak{flex:0 0 40px;width:40px;height:40px;border:1px solid var(--line);border-radius:12px;background:var(--accent2);color:var(--accent);font-size:17px;display:grid;place-items:center;cursor:pointer}
+.word-speak:active{transform:scale(.96)}
+@media(max-width:420px){.word-row{gap:6px;padding:10px}.word-speak{flex-basis:36px;width:36px;height:36px}.word-actions{gap:3px}}
