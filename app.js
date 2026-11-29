@@ -390,9 +390,11 @@ function render() {
     (!q || [w.kanji, w.kana, w.meaning, w.initial].join(" ").toLowerCase().includes(q))
   );
 
+  const masteredTotal = words.filter(w => w.status === "known").length;
   document.querySelector("#totalCount").textContent = words.length;
-  document.querySelector("#learnedCount").textContent = words.filter(w => w.status === "known").length;
-  document.querySelector("#learningCount").textContent = words.filter(w => w.status === "learning").length;
+  document.querySelector("#learnedCount").textContent = masteredTotal;
+  // 尚未掌握包含「學習中」及「未學習」，與總數相減可完整反映待學習數量。
+  document.querySelector("#learningCount").textContent = words.length - masteredTotal;
 
   const fs = folders().filter(([k]) => {
     const type = k.replace(/_\d+$/, "");
@@ -407,14 +409,28 @@ function render() {
   folderView.hidden = !activeFolder;
 
   if (!activeFolder) {
-    folderList.innerHTML = fs.map(([k, n]) =>
-      `<button type="button" class="folder" data-folder="${esc(k)}"><strong>${esc(k)}</strong><span>${n}/${FOLDER_LIMIT} 個單字</span></button>`
-    ).join("") || '<p class="muted">目前沒有符合條件的資料夾。</p>';
+    folderList.innerHTML = fs.map(([k, n]) => {
+      const folderWords = words.filter(w => folderKey(w) === k);
+      const knownCount = folderWords.filter(w => w.status === "known").length;
+      const percent = folderWords.length ? (knownCount / folderWords.length) * 100 : 0;
+      const mastered = folderWords.length > 0 && knownCount === folderWords.length;
+      return `<button type="button" class="folder${mastered ? " mastered" : ""}" data-folder="${esc(k)}">
+        <strong>${esc(k)}</strong>
+        <span>${n}/${FOLDER_LIMIT} 個單字</span>
+        <div class="folder-progress" aria-label="已掌握 ${knownCount} / ${folderWords.length} 個單字"><i style="width:${percent}%"></i></div>
+      </button>`;
+    }).join("") || '<p class="muted">目前沒有符合條件的資料夾。</p>';
     document.querySelector("#wordList").innerHTML = "";
   } else {
-    const folderWords = filtered.filter(w => folderKey(w) === activeFolder);
+    const statusOrder = { learning: 0, new: 1, known: 2 };
+    const allFolderWords = words.filter(w => folderKey(w) === activeFolder);
+    const folderKnownCount = allFolderWords.filter(w => w.status === "known").length;
+    const folderNotKnownCount = allFolderWords.length - folderKnownCount;
+    const folderWords = filtered.filter(w => folderKey(w) === activeFolder)
+      .sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
     document.querySelector("#folderViewTitle").textContent = activeFolder;
-    document.querySelector("#folderViewCount").textContent = `${folderWords.length} 個單字`;
+    document.querySelector("#folderViewCount").innerHTML =
+      `已掌握：${folderKnownCount} 個<br>還在學習：${folderNotKnownCount} 個`;
     document.querySelector("#wordList").innerHTML = folderWords.map(w => wordHTML(w, true)).join("") ||
       '<p class="muted">此資料夾沒有符合目前搜尋條件的單字。</p>';
   }
