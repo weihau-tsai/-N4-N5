@@ -247,11 +247,11 @@ function load() {
     // Prefer the original stable key. If it is missing or empty, recover from
     // the automatic snapshot created by newer releases.
     const raw = localStorage.getItem(STORE) || localStorage.getItem(BACKUP_STORE);
-    if (!raw) return cloneSample();
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
     // Seed/refresh the secondary snapshot without changing the primary key.
     try { localStorage.setItem(BACKUP_STORE, JSON.stringify(parsed)); } catch {}
-    if (!Array.isArray(parsed) || !parsed.length) return cloneSample();
+    if (!Array.isArray(parsed) || !parsed.length) return [];
     return parsed.map((w, i) => ({
       id: w.id || ("l" + i),
       kanji: String(w.kanji || ""),
@@ -263,7 +263,7 @@ function load() {
       status: ["new", "learning", "known"].includes(w.status) ? w.status : "new"
     })).filter(w => w.kanji && w.kana && w.meaning && w.initial);
   } catch {
-    return cloneSample();
+    return [];
   }
 }
 
@@ -277,6 +277,52 @@ function save() {
     toast("儲存空間已滿，請匯出備份");
   }
   render();
+}
+
+// First launch: load the bundled N4/N5 vocabulary. On later releases, merge
+// missing bundled words into the existing collection without overwriting the
+// user's edits, status, or imported words.
+function vocabularyKey(w) {
+  return `${w.level}|${String(w.kanji || "").trim()}|${String(w.kana || "").trim()}`;
+}
+
+async function seedDefaultVocabulary() {
+  try {
+    const response = await fetch("./jlpt-n5n4-full.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("vocabulary file unavailable");
+    const defaults = await response.json();
+    if (!Array.isArray(defaults)) throw new Error("invalid vocabulary file");
+
+    const existing = new Set(words.map(vocabularyKey));
+    const ids = new Set(words.map(w => w.id));
+    let added = 0;
+    defaults.forEach((source, i) => {
+      const w = {
+        id: `default_${i}`,
+        kanji: String(source.kanji || "").trim(),
+        kana: String(source.kana || "").trim(),
+        meaning: String(source.meaning || "").trim(),
+        level: source.level === "N4" ? "N4" : "N5",
+        type: VALID_TYPES.includes(source.type) ? source.type : "其他",
+        initial: String(source.initial || source.kana || "").slice(0, 1),
+        status: "new"
+      };
+      const key = vocabularyKey(w);
+      if (!w.kanji || !w.kana || !w.meaning || !w.initial || existing.has(key)) return;
+      while (ids.has(w.id)) w.id += "_";
+      words.push(w);
+      existing.add(key);
+      ids.add(w.id);
+      added++;
+    });
+    if (added) {
+      save();
+      console.info(`已補入 ${added} 個預設 N4/N5 單字`);
+    }
+  } catch (error) {
+    console.warn("無法載入預設 N4/N5 單字資料：", error);
+    toast("預設單字資料載入失敗，請確認 jlpt-n5n4-full.json 已上傳");
+  }
 }
 
 function folderAssignments() {
@@ -756,12 +802,13 @@ document.querySelector("#importInput").onchange = async e => {
   e.target.value = "";
 };
 
-document.querySelector("#resetBtn").onclick = () => {
-  if (confirm("確定要刪除目前資料並重設示範單字？")) {
-    words = cloneSample();
+document.querySelector("#resetBtn").onclick = async () => {
+  if (confirm("確定要重設所有單字與學習狀態？將重新載入完整 N4、N5 預設單字。此操作無法復原，建議先匯出備份。")) {
+    words = [];
     activeFolder = null;
     save();
-    toast("已重設");
+    await seedDefaultVocabulary();
+    toast("已重新載入完整 N4、N5 預設單字");
   }
 };
 
@@ -773,3 +820,4 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 
 updateOnlineBadge();
 render();
+seedDefaultVocabulary();
