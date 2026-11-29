@@ -323,25 +323,34 @@ function render() {
     return typeVal === "all" || type === typeVal;
   });
 
-  if (activeFolder && !fs.some(([k]) => k === activeFolder)) {
-    activeFolder = null;
+  if (activeFolder && !fs.some(([k]) => k === activeFolder)) activeFolder = null;
+
+  const folderList = document.querySelector("#folderList");
+  const folderView = document.querySelector("#folderView");
+  folderList.hidden = Boolean(activeFolder);
+  folderView.hidden = !activeFolder;
+
+  if (!activeFolder) {
+    folderList.innerHTML = fs.map(([k, n]) =>
+      `<button type="button" class="folder" data-folder="${esc(k)}"><strong>${esc(k)}</strong><span>${n}/${FOLDER_LIMIT} 個單字</span></button>`
+    ).join("") || '<p class="muted">目前沒有符合條件的資料夾。</p>';
+    document.querySelector("#wordList").innerHTML = "";
+  } else {
+    const folderWords = filtered.filter(w => folderKey(w) === activeFolder);
+    document.querySelector("#folderViewTitle").textContent = activeFolder;
+    document.querySelector("#folderViewCount").textContent = `${folderWords.length} 個單字`;
+    document.querySelector("#wordList").innerHTML = folderWords.map(w => wordHTML(w, true)).join("") ||
+      '<p class="muted">此資料夾沒有符合目前搜尋條件的單字。</p>';
   }
-
-  document.querySelector("#folderList").innerHTML = fs.map(([k, n]) =>
-    `<button type="button" class="folder ${activeFolder === k ? "active" : ""}" data-folder="${esc(k)}"><strong>${esc(k)}</strong><span>${n}/${FOLDER_LIMIT} 個單字</span></button>`
-  ).join("");
-
-  const visibleWords = activeFolder ? filtered.filter(w => folderKey(w) === activeFolder) : filtered;
-  document.querySelector("#wordList").innerHTML = visibleWords.map(wordHTML).join("") ||
-    '<p class="muted">沒有符合條件的單字。可切換篩選、選擇資料夾或新增單字。</p>';
 
   document.querySelectorAll("[data-folder]").forEach(b => {
     b.onclick = () => {
-      activeFolder = activeFolder === b.dataset.folder ? null : b.dataset.folder;
+      activeFolder = b.dataset.folder;
       render();
     };
   });
 
+  // 資料夾檢視模式為純檢視，不顯示編輯或狀態修改按鈕。
   document.querySelectorAll("[data-status]").forEach(b => {
     b.onclick = () => {
       const w = words.find(x => x.id === b.dataset.status);
@@ -362,8 +371,11 @@ function render() {
   refreshQuizFolder();
 }
 
-function wordHTML(w) {
-  return `<div class="word-row"><div class="word-main"><strong>${esc(w.kanji)}</strong><span class="kana">${esc(w.kana)}</span><div class="meaning">${esc(w.meaning)}</div><div class="word-meta">${esc(w.level)}・${esc(w.type)}・${esc(w.initial)} 開頭</div></div><div class="word-actions"><div style="display:grid;gap:6px;justify-items:end"><span class="status-chip ${w.status}">${statusText(w.status)}</span><button type="button" class="text-btn" data-status="${esc(w.id)}">${w.status === "known" ? "取消學會" : "標記學會"}</button></div><button type="button" class="icon-btn" data-edit="${esc(w.id)}" aria-label="編輯" title="編輯">✎</button></div></div>`;
+function wordHTML(w, readOnly = false) {
+  const actions = readOnly
+    ? `<span class="status-chip ${w.status}">${statusText(w.status)}</span>`
+    : `<div class="word-actions"><div style="display:grid;gap:6px;justify-items:end"><span class="status-chip ${w.status}">${statusText(w.status)}</span><button type="button" class="text-btn" data-status="${esc(w.id)}">${w.status === "known" ? "取消學會" : "標記學會"}</button></div><button type="button" class="icon-btn" data-edit="${esc(w.id)}" aria-label="編輯" title="編輯">✎</button></div>`;
+  return `<div class="word-row"><div class="word-main"><strong>${esc(w.kanji)}</strong><span class="kana">${esc(w.kana)}</span><div class="meaning">${esc(w.meaning)}</div><div class="word-meta">${esc(w.level)}・${esc(w.type)}・${esc(w.initial)} 開頭</div></div>${actions}</div>`;
 }
 
 function statusText(s) {
@@ -412,6 +424,10 @@ document.querySelectorAll(".tab").forEach(b => {
 });
 
 document.querySelector("#addWordBtn").onclick = () => openWordDialog();
+document.querySelector("#backToFolders").onclick = () => {
+  activeFolder = null;
+  render();
+};
 document.querySelector("#closeWordDialog").onclick = () => document.querySelector("#wordDialog").close();
 
 document.querySelector("#wordKana").addEventListener("input", e => {

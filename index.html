@@ -38,7 +38,13 @@
     <input id="searchInput" placeholder="搜尋漢字、平假名或中文">
   </div>
   <div id="folderList" class="folder-list"></div>
-  <div id="wordList" class="word-list"></div>
+  <div id="folderView" hidden>
+    <div class="folder-view-head">
+      <button type="button" class="secondary" id="backToFolders">← 返回資料夾</button>
+      <div><h3 id="folderViewTitle"></h3><p id="folderViewCount" class="muted"></p></div>
+    </div>
+    <div id="wordList" class="word-list"></div>
+  </div>
   <div class="hint">支援離線使用（Service Worker 快取＋本機儲存）。可透過「新增」逐筆加入，或使用 JSON 匯入單字（匯入為新增，不會覆蓋既有資料；同一資料夾上限 30 個）。</div>
 </section>
 
