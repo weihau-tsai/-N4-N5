@@ -279,14 +279,34 @@ function save() {
   render();
 }
 
+function folderAssignments() {
+  const counts = new Map();
+  const assigned = new Map();
+  words.forEach(w => {
+    const n = counts.get(w.type) || 0;
+    const folderNo = Math.floor(n / FOLDER_LIMIT) + 1;
+    assigned.set(w.id, `${w.type}_${folderNo}`);
+    counts.set(w.type, n + 1);
+  });
+  return assigned;
+}
+
 function folderKey(w) {
-  return `${w.type}｜${w.initial}`;
+  return folderAssignments().get(w.id) || `${w.type}_1`;
 }
 
 function folders() {
+  const assigned = folderAssignments();
   const map = new Map();
-  words.forEach(w => map.set(folderKey(w), (map.get(folderKey(w)) || 0) + 1));
-  return [...map].sort((a, b) => a[0].localeCompare(b[0], "ja"));
+  words.forEach(w => {
+    const key = assigned.get(w.id);
+    map.set(key, (map.get(key) || 0) + 1);
+  });
+  return [...map].sort((a, b) => {
+    const [ta, na] = a[0].match(/^(.*)_(\d+)$/).slice(1);
+    const [tb, nb] = b[0].match(/^(.*)_(\d+)$/).slice(1);
+    return VALID_TYPES.indexOf(ta) - VALID_TYPES.indexOf(tb) || Number(na) - Number(nb);
+  });
 }
 
 let toastTimer = null;
@@ -329,7 +349,7 @@ function render() {
   document.querySelector("#learningCount").textContent = words.filter(w => w.status === "learning").length;
 
   const fs = folders().filter(([k]) => {
-    const [type] = k.split("｜");
+    const type = k.replace(/_\d+$/, "");
     return typeVal === "all" || type === typeVal;
   });
 
@@ -416,13 +436,21 @@ function renderProgress() {
 }
 
 function refreshQuizFolder() {
-  const sel = document.querySelector("#quizFolder");
-  const old = sel.value;
-  const fs = folders();
-  sel.innerHTML = fs.length
-    ? fs.map(([k]) => `<option value="${esc(k)}">${esc(k)}</option>`).join("")
-    : `<option value="">無可用資料夾</option>`;
-  if ([...sel.options].some(o => o.value === old)) sel.value = old;
+  const wrap = document.querySelector("#quizFolderChoices");
+  const selected = new Set([...wrap.querySelectorAll("input:checked")].map(x => x.value));
+  wrap.innerHTML = folders().map(([k, n]) =>
+    `<label class="folder-choice"><input type="checkbox" value="${esc(k)}" ${selected.has(k) ? "checked" : ""}><span><strong>${esc(k)}</strong><small>${n} / ${FOLDER_LIMIT} 個單字</small></span></label>`
+  ).join("") || '<p class="muted">目前沒有可用資料夾。</p>';
+  updateFolderSelectionCount();
+}
+
+function updateFolderSelectionCount() {
+  const checked = [...document.querySelectorAll("#quizFolderChoices input:checked")];
+  const limit = Number(val("quizFolderCount") || 1);
+  document.querySelector("#quizFolderSelectionCount").textContent = `已選擇 ${checked.length} / ${limit} 個資料夾`;
+  document.querySelectorAll("#quizFolderChoices input").forEach(input => {
+    input.disabled = !input.checked && checked.length >= limit;
+  });
 }
 
 document.querySelectorAll(".tab").forEach(b => {
@@ -486,11 +514,8 @@ document.querySelector("#wordForm").onsubmit = e => {
     initial,
     status: "new"
   };
-  const count = words.filter(x => folderKey(x) === folderKey(w) && x.id !== w.id).length;
-  if (count >= FOLDER_LIMIT) {
-    toast(`此資料夾已達 ${FOLDER_LIMIT} 個單字上限`);
-    return;
-  }
+  // Folders are generated automatically in groups of 30 per part of speech.
+  // Adding a word therefore rolls over to the next numbered folder as needed.
   if (editingId) {
     const oldIdx = words.findIndex(x => x.id === editingId);
     if (oldIdx !== -1) {
@@ -513,11 +538,11 @@ document.querySelector("#settingsBtn").onclick = () => document.querySelector("#
 document.querySelector("#closeSettingsDialog").onclick = () => document.querySelector("#settingsDialog").close();
 document.querySelector("#doneSettingsDialog").onclick = () => document.querySelector("#settingsDialog").close();
 
-document.querySelector("#quizScope").onchange = e => {
-  document.querySelector("#folderPickerWrap").hidden = e.target.value !== "folder";
-  document.querySelector("#selectedPickerWrap").hidden = e.target.value !== "selected";
-  if (e.target.value === "selected") renderSelectWords();
+document.querySelector("#quizFolderCount").onchange = () => {
+  document.querySelectorAll("#quizFolderChoices input").forEach(input => input.checked = false);
+  updateFolderSelectionCount();
 };
+document.querySelector("#quizFolderChoices").addEventListener("change", updateFolderSelectionCount);
 
 function renderSelectWords() {
   document.querySelector("#selectWords").innerHTML = words.map(w =>
@@ -606,18 +631,19 @@ document.querySelector("#startQuiz").onclick = () => {
   }
   bindQuizEvents();
 
-  const scope = val("quizScope");
-  let pool = scope === "folder"
-    ? words.filter(w => folderKey(w) === val("quizFolder"))
-    : scope === "selected"
-      ? [...document.querySelectorAll("#selectWords input:checked")].map(c => words.find(w => w.id === c.value)).filter(Boolean)
-      : [...words];
-
-  if (!pool.length) {
-    toast("這個範圍沒有可抽背的單字");
+  const selectedFolders = [...document.querySelectorAll("#quizFolderChoices input:checked")].map(x => x.value);
+  const folderLimit = Number(val("quizFolderCount"));
+  const requestedCount = Number(val("quizWordCount"));
+  if (selectedFolders.length !== folderLimit) {
+    toast(`請選擇 ${folderLimit} 個資料夾`);
     return;
   }
-  quizDeck = makeDeck(pool);
+  const pool = words.filter(w => selectedFolders.includes(folderKey(w)));
+  if (pool.length < requestedCount) {
+    toast(`所選資料夾只有 ${pool.length} 個單字，請減少抽背數量`);
+    return;
+  }
+  quizDeck = makeDeck(pool).slice(0, requestedCount);
   quizIndex = 0;
   quizArea.hidden = false;
   showQuiz();

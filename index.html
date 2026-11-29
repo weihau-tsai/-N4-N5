@@ -31,7 +31,7 @@
     <div class="summary"><span>已學會</span><strong id="learnedCount">0</strong></div>
     <div class="summary"><span>學習中</span><strong id="learningCount">0</strong></div>
   </div>
-  <div class="section-head"><div><h2>單字資料夾</h2><p>詞性 → 第一個假名，每個資料夾最多 30 個單字</p></div><button class="primary small" id="addWordBtn">＋ 新增</button></div>
+  <div class="section-head"><div><h2>單字資料夾</h2><p>依詞性分類；每個資料夾最多 30 個單字</p></div><button class="primary small" id="addWordBtn">＋ 新增</button></div>
   <div class="filters">
     <select id="levelFilter"><option value="all">全部級別</option><option>N5</option><option>N4</option></select>
     <select id="typeFilter"><option value="all">全部詞性</option><option value="名詞">名詞</option><option value="動詞">動詞</option><option value="い形容詞">い形容詞</option><option value="な形容詞">な形容詞</option><option value="副詞">副詞</option><option value="其他">其他</option></select>
@@ -51,9 +51,9 @@
 <section id="quiz" class="panel">
   <div class="section-head"><div><h2>隨機抽背</h2><p>依學習狀態加權抽選，已學會的單字仍有機會出現</p></div></div>
   <div class="card quiz-options">
-    <label>抽背範圍<select id="quizScope"><option value="all">全部單字</option><option value="folder">指定資料夾</option><option value="selected">自選單字</option></select></label>
-    <div id="folderPickerWrap" hidden><label>選擇資料夾<select id="quizFolder"></select></label></div>
-    <div id="selectedPickerWrap" hidden><p class="mini-label">勾選要抽背的單字</p><div id="selectWords" class="select-words"></div></div>
+    <label>要使用幾個資料夾？<select id="quizFolderCount"><option value="1">1 個資料夾</option><option value="2">2 個資料夾</option><option value="3">3 個資料夾</option></select></label>
+    <div><p class="mini-label">選擇要抽背的資料夾（最多 3 個）</p><p id="quizFolderSelectionCount" class="muted">已選擇 0 / 1 個資料夾</p><div id="quizFolderChoices" class="folder-choices"></div></div>
+    <label>抽背單字數量<select id="quizWordCount"><option value="5">5 個</option><option value="10">10 個</option><option value="15">15 個</option><option value="20">20 個</option><option value="25">25 個</option><option value="30" selected>30 個</option></select></label>
     <label>抽背方向<select id="quizDirection"><option value="random">日文／中文隨機切換</option><option value="ja">日文 → 中文</option><option value="zh">中文 → 日文</option></select></label>
     <button class="primary full" id="startQuiz">開始抽背</button>
   </div>
@@ -99,8 +99,8 @@
     <label>級別<select id="wordLevel"><option>N5</option><option>N4</option></select></label>
     <label>詞性<select id="wordType"><option>名詞</option><option>動詞</option><option>い形容詞</option><option>な形容詞</option><option>副詞</option><option>其他</option></select></label>
   </div>
-  <label>第一個假名（資料夾）<input id="wordInitial" required maxlength="1" placeholder="た"></label>
-  <p class="hint">請填第一個假名（留空時會自動取平假名首字）。系統會依「詞性＋第一個假名」建立資料夾（上限 30 個）。</p>
+  <label>第一個假名<input id="wordInitial" required maxlength="1" placeholder="た"></label>
+  <p class="hint">單字會依詞性自動分組，資料夾命名為「詞性_數字」，每個資料夾最多 30 個單字。第一個假名仍會保留作為單字資料。</p>
   <button class="primary full" id="saveWord" type="submit">儲存單字</button>
 </form>
 </dialog>
