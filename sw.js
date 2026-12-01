@@ -1,4 +1,4 @@
-const CACHE = "jlpt-vocab-offline-v10";
+const CACHE = "jlpt-vocab-offline-v13";
 const FILES = [
   "./",
   "./index.html",

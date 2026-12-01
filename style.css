@@ -14,3 +14,19 @@ main{padding:8px 16px 36px;max-width:760px;margin:auto}.panel{display:none}.pane
 
 .folder-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;max-height:260px;overflow:auto}.folder-choice{display:flex!important;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--paper);font-weight:400!important}.folder-choice input{width:18px;height:18px;flex:0 0 auto}.folder-choice span{display:grid;gap:3px;min-width:0}.folder-choice strong{font-size:13px}.folder-choice small{font-size:10px;color:var(--muted)}.folder-choice:has(input:checked){border-color:var(--accent);background:var(--accent2)}
 @media(max-width:380px){.folder-choices{grid-template-columns:1fr}.summary{padding:10px 7px}.summary span{font-size:10px}.summary strong{font-size:21px}}
+
+/* Learning-record drilldown */
+.progress-drilldown{width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;appearance:none}
+.progress-drilldown:active{border-color:var(--accent);background:var(--accent2)}
+.progress-explorer{margin:14px 0 24px}
+/* Focused quiz session: a clean, full-screen practice view */
+.quiz-session{min-height:calc(100dvh - 28px);display:flex;flex-direction:column;max-width:680px;margin:0 auto;padding:8px 0 calc(20px + env(safe-area-inset-bottom))}
+.quiz-session-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 16px;font-weight:700}
+.quiz-session .quiz-card{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0;padding:clamp(20px,6vh,52px) 18px}
+.quiz-session .prompt{font-size:clamp(30px,8vw,44px);margin:12px 0}
+.quiz-session .prompt-label{margin:18px 0 8px}
+.quiz-session .quiz-actions,.quiz-session .mark-actions{margin-top:24px}
+body.quiz-session-active .topbar,body.quiz-session-active .tabs{display:none}
+body.quiz-session-active main{padding-top:8px;max-width:760px}
+#settingsDialog label{display:grid;gap:6px;font-size:13px;font-weight:650}
+@media(max-width:420px){.quiz-session .mark-actions{flex-wrap:wrap}.quiz-session .mark-actions button{min-width:42%}}
