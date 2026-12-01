@@ -241,6 +241,27 @@ function cloneSample() {
 let words = load();
 let activeFolder = null, quizDeck = [], quizIndex = 0, currentWord = null, editingId = null;
 let quizTemplateHTML = "";
+// Folder assignment is structural: status changes never require rebuilding it.
+let folderById = new Map();
+let folderWordMap = new Map();
+let folderIndexVersion = 0;
+let quizFolderRenderedVersion = -1;
+let saveCount = 0;
+
+function rebuildFolderIndex() {
+  const counts = new Map();
+  folderById = new Map();
+  folderWordMap = new Map();
+  for (const w of words) {
+    const n = counts.get(w.type) || 0;
+    const key = `${w.type}_${Math.floor(n / FOLDER_LIMIT) + 1}`;
+    counts.set(w.type, n + 1);
+    folderById.set(w.id, key);
+    if (!folderWordMap.has(key)) folderWordMap.set(key, []);
+    folderWordMap.get(key).push(w);
+  }
+  folderIndexVersion++;
+}
 
 function load() {
   try {
@@ -249,8 +270,6 @@ function load() {
     const raw = localStorage.getItem(STORE) || localStorage.getItem(BACKUP_STORE);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    // Seed/refresh the secondary snapshot without changing the primary key.
-    try { localStorage.setItem(BACKUP_STORE, JSON.stringify(parsed)); } catch {}
     if (!Array.isArray(parsed) || !parsed.length) return [];
     return parsed.map((w, i) => ({
       id: w.id || ("l" + i),
@@ -267,16 +286,18 @@ function load() {
   }
 }
 
-function save() {
+function save({ renderUI = true, backup = false } = {}) {
   try {
+    // One synchronous serialization/write per change. Keep a periodic recovery
+    // snapshot instead of duplicating the full write after every quiz answer.
     const serialized = JSON.stringify(words);
-    // Primary data key remains unchanged; keep a second automatic snapshot too.
     localStorage.setItem(STORE, serialized);
-    localStorage.setItem(BACKUP_STORE, serialized);
+    saveCount++;
+    if (backup || saveCount % 10 === 0) localStorage.setItem(BACKUP_STORE, serialized);
   } catch {
     toast("儲存空間已滿，請匯出備份");
   }
-  render();
+  if (renderUI) render();
 }
 
 // First launch: load the bundled N4/N5 vocabulary. On later releases, merge
@@ -316,7 +337,8 @@ async function seedDefaultVocabulary() {
       added++;
     });
     if (added) {
-      save();
+      rebuildFolderIndex();
+      save({ backup: true });
       console.info(`已補入 ${added} 個預設 N4/N5 單字`);
     }
   } catch (error) {
@@ -325,30 +347,12 @@ async function seedDefaultVocabulary() {
   }
 }
 
-function folderAssignments() {
-  const counts = new Map();
-  const assigned = new Map();
-  words.forEach(w => {
-    const n = counts.get(w.type) || 0;
-    const folderNo = Math.floor(n / FOLDER_LIMIT) + 1;
-    assigned.set(w.id, `${w.type}_${folderNo}`);
-    counts.set(w.type, n + 1);
-  });
-  return assigned;
-}
-
 function folderKey(w) {
-  return folderAssignments().get(w.id) || `${w.type}_1`;
+  return folderById.get(w.id) || `${w.type}_1`;
 }
 
 function folders() {
-  const assigned = folderAssignments();
-  const map = new Map();
-  words.forEach(w => {
-    const key = assigned.get(w.id);
-    map.set(key, (map.get(key) || 0) + 1);
-  });
-  return [...map].sort((a, b) => {
+  return [...folderWordMap.entries()].map(([key, list]) => [key, list.length]).sort((a, b) => {
     const [ta, na] = a[0].match(/^(.*)_(\d+)$/).slice(1);
     const [tb, nb] = b[0].match(/^(.*)_(\d+)$/).slice(1);
     return VALID_TYPES.indexOf(ta) - VALID_TYPES.indexOf(tb) || Number(na) - Number(nb);
@@ -383,25 +387,23 @@ function render() {
   const levelVal = document.querySelector("#levelFilter").value;
   const typeVal = document.querySelector("#typeFilter").value;
   const q = document.querySelector("#searchInput").value.trim().toLowerCase();
+  const filtered = [];
+  const statusCounts = { new: 0, learning: 0, known: 0 };
+  for (const w of words) {
+    statusCounts[w.status] = (statusCounts[w.status] || 0) + 1;
+    if ((levelVal === "all" || w.level === levelVal) &&
+        (typeVal === "all" || w.type === typeVal) &&
+        (!q || `${w.kanji} ${w.kana} ${w.meaning} ${w.initial}`.toLowerCase().includes(q))) {
+      filtered.push(w);
+    }
+  }
 
-  const filtered = words.filter(w =>
-    (levelVal === "all" || w.level === levelVal) &&
-    (typeVal === "all" || w.type === typeVal) &&
-    (!q || [w.kanji, w.kana, w.meaning, w.initial].join(" ").toLowerCase().includes(q))
-  );
-
-  const masteredTotal = words.filter(w => w.status === "known").length;
   document.querySelector("#totalCount").textContent = words.length;
-  document.querySelector("#learnedCount").textContent = masteredTotal;
-  // 尚未掌握包含「學習中」及「未學習」，與總數相減可完整反映待學習數量。
-  document.querySelector("#learningCount").textContent = words.length - masteredTotal;
+  document.querySelector("#learnedCount").textContent = statusCounts.known;
+  document.querySelector("#learningCount").textContent = words.length - statusCounts.known;
 
-  const fs = folders().filter(([k]) => {
-    const type = k.replace(/_\d+$/, "");
-    return typeVal === "all" || type === typeVal;
-  });
-
-  if (activeFolder && !fs.some(([k]) => k === activeFolder)) activeFolder = null;
+  const fs = folders().filter(([key]) => typeVal === "all" || key.replace(/_\d+$/, "") === typeVal);
+  if (activeFolder && !folderWordMap.has(activeFolder)) activeFolder = null;
 
   const folderList = document.querySelector("#folderList");
   const folderView = document.querySelector("#folderView");
@@ -409,66 +411,59 @@ function render() {
   folderView.hidden = !activeFolder;
 
   if (!activeFolder) {
-    folderList.innerHTML = fs.map(([k, n]) => {
-      const folderWords = words.filter(w => folderKey(w) === k);
-      const knownCount = folderWords.filter(w => w.status === "known").length;
-      const percent = folderWords.length ? (knownCount / folderWords.length) * 100 : 0;
-      const mastered = folderWords.length > 0 && knownCount === folderWords.length;
-      return `<button type="button" class="folder${mastered ? " mastered" : ""}" data-folder="${esc(k)}">
-        <strong>${esc(k)}</strong>
-        <span>${n}/${FOLDER_LIMIT} 個單字</span>
-        <div class="folder-progress" aria-label="已掌握 ${knownCount} / ${folderWords.length} 個單字"><i style="width:${percent}%"></i></div>
+    folderList.innerHTML = fs.map(([key]) => {
+      const list = folderWordMap.get(key) || [];
+      let knownCount = 0;
+      for (const w of list) if (w.status === "known") knownCount++;
+      const percent = list.length ? (knownCount / list.length) * 100 : 0;
+      const mastered = list.length > 0 && knownCount === list.length;
+      return `<button type="button" class="folder${mastered ? " mastered" : ""}" data-folder="${esc(key)}">
+        <strong>${esc(key)}</strong>
+        <span>${list.length}/${FOLDER_LIMIT} 個單字</span>
+        <div class="folder-progress" aria-label="已掌握 ${knownCount} / ${list.length} 個單字"><i style="width:${percent}%"></i></div>
       </button>`;
     }).join("") || '<p class="muted">目前沒有符合條件的資料夾。</p>';
     document.querySelector("#wordList").innerHTML = "";
   } else {
     const statusOrder = { learning: 0, new: 1, known: 2 };
-    const allFolderWords = words.filter(w => folderKey(w) === activeFolder);
-    const folderKnownCount = allFolderWords.filter(w => w.status === "known").length;
-    const folderNotKnownCount = allFolderWords.length - folderKnownCount;
-    const folderWords = filtered.filter(w => folderKey(w) === activeFolder)
-      .sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
+    const allFolderWords = folderWordMap.get(activeFolder) || [];
+    let knownCount = 0;
+    for (const w of allFolderWords) if (w.status === "known") knownCount++;
+    const folderWords = filtered.filter(w => folderKey(w) === activeFolder);
+    folderWords.sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
     document.querySelector("#folderViewTitle").textContent = activeFolder;
     document.querySelector("#folderViewCount").innerHTML =
-      `已掌握：${folderKnownCount} 個<br>還在學習：${folderNotKnownCount} 個`;
+      `已掌握：${knownCount} 個<br>還在學習：${allFolderWords.length - knownCount} 個`;
     document.querySelector("#wordList").innerHTML = folderWords.map(w => wordHTML(w, true)).join("") ||
       '<p class="muted">此資料夾沒有符合目前搜尋條件的單字。</p>';
   }
 
-  document.querySelectorAll("[data-folder]").forEach(b => {
-    b.onclick = () => {
-      activeFolder = b.dataset.folder;
-      render();
-    };
-  });
-
-  // 資料夾檢視模式為純檢視，不顯示編輯或狀態修改按鈕。
-  document.querySelectorAll("[data-status]").forEach(b => {
-    b.onclick = () => {
-      const w = words.find(x => x.id === b.dataset.status);
-      if (!w) return;
-      w.status = w.status === "known" ? "new" : "known";
-      save();
-    };
-  });
-
-  document.querySelectorAll("[data-edit]").forEach(b => {
-    b.onclick = () => {
-      const w = words.find(x => x.id === b.dataset.edit);
-      if (w) openWordDialog(w);
-    };
-  });
-
-  document.querySelectorAll("[data-speak]").forEach(b => {
-    b.onclick = () => {
-      const w = words.find(x => x.id === b.dataset.speak);
-      if (w) speakJapanese(w.kana || w.kanji);
-    };
-  });
-
-  renderProgress();
-  refreshQuizFolder();
+  renderProgress(statusCounts);
+  if (quizFolderRenderedVersion !== folderIndexVersion) refreshQuizFolder();
 }
+
+// Delegate events once; rendering no longer attaches handlers to every row.
+document.querySelector("#folderList").addEventListener("click", e => {
+  const button = e.target.closest("[data-folder]");
+  if (!button) return;
+  activeFolder = button.dataset.folder;
+  render();
+});
+document.querySelector("#wordList").addEventListener("click", e => {
+  const statusButton = e.target.closest("[data-status]");
+  const editButton = e.target.closest("[data-edit]");
+  const speakButton = e.target.closest("[data-speak]");
+  if (statusButton) {
+    const w = words.find(x => x.id === statusButton.dataset.status);
+    if (w) { w.status = w.status === "known" ? "new" : "known"; save(); }
+  } else if (editButton) {
+    const w = words.find(x => x.id === editButton.dataset.edit);
+    if (w) openWordDialog(w);
+  } else if (speakButton) {
+    const w = words.find(x => x.id === speakButton.dataset.speak);
+    if (w) speakJapanese(w.kana || w.kanji);
+  }
+});
 
 function wordHTML(w, readOnly = false) {
   const actions = readOnly
@@ -487,11 +482,12 @@ function esc(s) {
   }[c]));
 }
 
-function renderProgress() {
-  const counts = ["new", "learning", "known"].map(s => ({
-    s,
-    n: words.filter(w => w.status === s).length
-  }));
+function renderProgress(statusCounts = null) {
+  const countsByStatus = statusCounts || words.reduce((acc, w) => {
+    acc[w.status] = (acc[w.status] || 0) + 1;
+    return acc;
+  }, { new: 0, learning: 0, known: 0 });
+  const counts = ["new", "learning", "known"].map(s => ({ s, n: countsByStatus[s] || 0 }));
   document.querySelector("#progressBars").innerHTML = counts.map(x =>
     `<div class="progress-item"><div class="progress-label"><span>${statusText(x.s)}</span><strong>${x.n} / ${words.length}</strong></div><div class="bar"><i style="width:${words.length ? (x.n / words.length) * 100 : 0}%"></i></div></div>`
   ).join("");
@@ -504,6 +500,7 @@ function refreshQuizFolder() {
     `<label class="folder-choice"><input type="checkbox" value="${esc(k)}" ${selected.has(k) ? "checked" : ""}><span><strong>${esc(k)}</strong><small>${n} / ${FOLDER_LIMIT} 個單字</small></span></label>`
   ).join("") || '<p class="muted">目前沒有可用資料夾。</p>';
   updateFolderSelectionCount();
+  quizFolderRenderedVersion = folderIndexVersion;
 }
 
 function updateFolderSelectionCount() {
@@ -520,6 +517,8 @@ document.querySelectorAll(".tab").forEach(b => {
     document.querySelectorAll(".tab,.panel").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
     document.querySelector("#" + b.dataset.tab).classList.add("active");
+    // Refresh the statistics/progress only when the user returns to those views.
+    if (b.dataset.tab === "home" || b.dataset.tab === "progress") render();
   };
 });
 
@@ -588,6 +587,7 @@ document.querySelector("#wordForm").onsubmit = e => {
     words.push(w);
   }
   document.querySelector("#wordDialog").close();
+  rebuildFolderIndex();
   save();
   toast("單字已儲存");
 };
@@ -746,7 +746,7 @@ function showQuiz() {
 
 function mark(status) {
   currentWord.status = status;
-  save();
+  save({ renderUI: false });
   quizIndex++;
   showQuiz();
 }
@@ -808,6 +808,7 @@ document.querySelector("#importInput").onchange = async e => {
       folderCount[fk] = (folderCount[fk] || 0) + 1;
       added++;
     }
+    if (added) rebuildFolderIndex();
     save();
     toast(added
       ? `已新增 ${added} 個單字${skipped ? `（略過 ${skipped} 個重複或已滿）` : ""}`
@@ -822,7 +823,8 @@ document.querySelector("#resetBtn").onclick = async () => {
   if (confirm("確定要重設所有單字與學習狀態？將重新載入完整 N4、N5 預設單字。此操作無法復原，建議先匯出備份。")) {
     words = [];
     activeFolder = null;
-    save();
+    rebuildFolderIndex();
+    save({ backup: true });
     await seedDefaultVocabulary();
     toast("已重新載入完整 N4、N5 預設單字");
   }
@@ -834,6 +836,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   });
 }
 
+rebuildFolderIndex();
 updateOnlineBadge();
 render();
 seedDefaultVocabulary();
